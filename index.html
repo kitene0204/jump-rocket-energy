@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>다 같이 점프! 로켓 발사 에너지 모으기</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/motion.js"></script>
+  <script defer src="./js/visuals.js"></script>
+  <script defer src="./js/app.js"></script>
+</head>
+<body class="theme-rocket">
+  <div id="app" class="app-shell">
+    <!-- Full-screen animated 60fps canvas -->
+    <canvas id="sceneCanvas" aria-label="에너지 모으기 무대"></canvas>
+
+    <!-- Top Floating HUD -->
+    <header class="top-hud" role="banner">
+      <div class="theme-switcher" role="group" aria-label="테마 선택">
+        <button id="btnThemeRocket" class="theme-pill active" type="button" data-theme="rocket">
+          <span class="pill-emoji" aria-hidden="true">🚀</span>
+          <span>로켓 발사</span>
+        </button>
+        <button id="btnThemeCake" class="theme-pill" type="button" data-theme="cake">
+          <span class="pill-emoji" aria-hidden="true">🎂</span>
+          <span>케이크 촛불</span>
+        </button>
+      </div>
+
+      <div id="missionBadge" class="mission-banner" aria-live="polite">
+        <span id="missionText">다 같이 점프! 팔을 흔들어 에너지를 모아요!</span>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btnSound" class="hud-btn" type="button" title="소리 켜기/끄기" aria-label="소리 켜기/끄기">
+          <span id="soundIcon" aria-hidden="true">🔊</span>
+          <span id="soundLabel" class="btn-text">소리</span>
+        </button>
+        <button id="btnCameraView" class="hud-btn" type="button" title="카메라 보기 전환" aria-label="카메라 보기 전환">
+          <span aria-hidden="true">📷</span>
+          <span id="cameraViewLabel" class="btn-text">코너</span>
+        </button>
+        <button id="btnDemo" class="hud-btn" type="button" title="자동 점프 체험" aria-label="자동 점프 체험">
+          <span aria-hidden="true">🤖</span>
+          <span id="demoLabel" class="btn-text">체험 점프</span>
+        </button>
+        <button id="btnSettings" class="hud-btn" type="button" title="선생님 설정" aria-label="선생님 설정">
+          <span aria-hidden="true">⚙️</span>
+          <span class="btn-text">설정</span>
+        </button>
+        <button id="btnReset" class="hud-btn hud-btn-accent" type="button" title="처음부터 다시하기 (R)" aria-label="처음부터 다시하기">
+          <span aria-hidden="true">🔄</span>
+          <span class="btn-text">다시</span>
+        </button>
+        <button id="btnFullscreen" class="hud-btn" type="button" title="전체 화면 (F)" aria-label="전체 화면">
+          <span aria-hidden="true">⛶</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Vertical Energy Gauge -->
+    <aside id="energyGaugeWrap" class="energy-gauge-panel" aria-label="협동 에너지 게이지">
+      <div class="gauge-header">
+        <span class="gauge-title">협동 에너지</span>
+        <span id="gaugePercent" class="gauge-percent">0%</span>
+      </div>
+
+      <div class="gauge-track-outer">
+        <div class="gauge-track">
+          <div id="gaugeFill" class="gauge-fill" style="height: 0%;">
+            <div id="gaugeLiquidShine" class="gauge-liquid-shine"></div>
+            <div class="gauge-surface-wave"></div>
+            <div class="gauge-bubbles" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <!-- Milestone ticks -->
+          <div class="gauge-tick" style="bottom: 25%;"><span>25</span></div>
+          <div class="gauge-tick" style="bottom: 50%;"><span>50</span></div>
+          <div class="gauge-tick" style="bottom: 75%;"><span>75</span></div>
+          <div class="gauge-tick gauge-tick-top" style="bottom: 100%;"><span>100</span></div>
+        </div>
+      </div>
+
+      <div id="gaugeSubLabel" class="gauge-sublabel">점프 준비!</div>
+    </aside>
+
+    <!-- Right Corner Mirrored Camera & Movement Card -->
+    <aside id="cameraCard" class="camera-card" aria-label="우리 반 움직임 거울">
+      <div class="camera-card-head">
+        <span class="camera-title">우리 반 모습</span>
+        <span id="cameraStatusBadge" class="camera-status-badge status-idle">대기 중</span>
+      </div>
+
+      <div class="camera-frame">
+        <canvas id="cameraPreviewCanvas" width="320" height="240"></canvas>
+        <div id="cameraFallbackCta" class="camera-fallback-cta">
+          <div class="fallback-icon" aria-hidden="true">🙌</div>
+          <p id="cameraErrorText">카메라 없이도 화면을 터치하거나 스페이스바를 눌러 참여할 수 있어요!</p>
+          <div class="fallback-btn-row">
+            <button id="btnRetryCamera" class="mini-pill-btn" type="button">📷 카메라 연결</button>
+            <button id="btnTapJump" class="mini-pill-btn mini-pill-primary" type="button">⚡ 터치 점프!</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="motion-meter-block">
+        <div class="meter-label-row">
+          <span>움직임 파워</span>
+          <span id="motionLevelText">조용해요</span>
+        </div>
+        <div class="meter-bar-track">
+          <div id="cameraMeterFill" class="meter-bar-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Subtle Bottom Tap/Keyboard Hint -->
+    <div id="stageTapHint" class="stage-tap-hint">
+      💡 화면을 톡톡 터치하거나 <strong>스페이스바</strong>를 눌러도 에너지가 모여요!
+    </div>
+
+    <!-- 3-2-1 Countdown Overlay -->
+    <div id="countdownOverlay" class="countdown-overlay hidden" aria-live="assertive">
+      <div class="countdown-ring">
+        <div id="countdownNumber" class="countdown-number">3</div>
+      </div>
+      <div id="countdownHint" class="countdown-hint">에너지 100% 완성! 다 같이 외쳐요!</div>
+    </div>
+
+    <!-- Celebration Banner (Non-blocking so kids watch rocket / cake) -->
+    <div id="celebrationOverlay" class="celebration-overlay hidden" role="dialog" aria-live="polite">
+      <div class="celebration-card">
+        <div id="celebrationEmoji" class="celebration-emoji" aria-hidden="true">🚀</div>
+        <h2 id="celebrationTitle" class="celebration-title">우주 발사 대성공!</h2>
+        <p id="celebrationSubtitle" class="celebration-subtitle">우리 반 친구들이 힘을 모아 100%를 채웠어요!</p>
+        <div id="celebrationStats" class="celebration-stats">걸린 시간: 0초</div>
+        <div class="celebration-actions">
+          <button id="btnPlayAgain" class="big-action-btn primary-btn" type="button">
+            <span>🔄 한 번 더 하기!</span>
+          </button>
+          <button id="btnSwitchTheme" class="big-action-btn secondary-btn" type="button">
+            <span>🎂 케이크 모드로 바꾸기</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Welcome Start Overlay -->
+    <div id="welcomeOverlay" class="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+      <div class="welcome-card">
+        <div class="welcome-badge">유치원·어린이집 단체 협동 놀이</div>
+        <h1 id="welcomeTitle" class="welcome-title">🚀 다 같이 점프!<br />로켓 발사 에너지 모으기</h1>
+        <p class="welcome-desc">
+          전자칠판 앞에 옹기종기 모여 다 같이 팔을 흔들고 제자리 뛰기를 해 보세요!<br />
+          반 전체의 움직임이 모여 <strong>100%</strong>가 되면 로켓이 발사되거나 생일 케이크 촛불이 켜집니다!
+        </p>
+
+        <div class="welcome-theme-preview">
+          <span>🚀 우주 로켓 발사</span>
+          <span class="dot-sep">•</span>
+          <span>🎂 마법 케이크 촛불</span>
+        </div>
+
+        <div class="welcome-actions">
+          <button id="btnStartCamera" class="welcome-btn welcome-btn-primary" type="button">
+            <span>📷 카메라 켜고 시작하기</span>
+          </button>
+          <button id="btnStartNoCamera" class="welcome-btn welcome-btn-secondary" type="button">
+            <span>🎮 카메라 없이 체험하기</span>
+          </button>
+        </div>
+
+        <p id="welcomeErrorNote" class="welcome-note">
+          💡 영상은 녹화·저장되지 않고 브라우저 안에서 움직임 크기만 계산합니다.
+        </p>
+      </div>
+    </div>
+
+    <!-- Teacher Settings Slide-over Drawer -->
+    <div id="settingsBackdrop" class="settings-backdrop hidden" aria-hidden="true"></div>
+    <aside id="settingsDrawer" class="settings-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+      <div class="settings-head">
+        <h2 id="settingsHeading">⚙️ 선생님 설정</h2>
+        <button id="btnCloseSettings" class="close-drawer-btn" type="button" aria-label="설정 닫기">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <!-- Camera Device & Status -->
+        <section class="setting-group">
+          <h3>📷 카메라 연결</h3>
+          <div class="setting-row-inline">
+            <select id="cameraSelect" class="setting-select" aria-label="카메라 선택">
+              <option value="">기본 카메라 자동 선택</option>
+            </select>
+            <button id="btnSettingsRetryCamera" class="mini-pill-btn mini-pill-primary" type="button">연결/새로고침</button>
+          </div>
+          <p id="settingsCameraStatus" class="setting-helper">카메라 상태: 대기 중</p>
+        </section>
+
+        <!-- Class Size Presets -->
+        <section class="setting-group">
+          <h3>👧👦 우리 반 인원 맞춤</h3>
+          <div class="segmented-grid three-cols">
+            <button id="presetSmall" class="preset-btn" type="button" data-preset="small">
+              <strong>🐥 소그룹</strong>
+              <span>1~5명 / 혼자 테스트</span>
+            </button>
+            <button id="presetMedium" class="preset-btn active" type="button" data-preset="medium">
+              <strong>🎈 보통 반</strong>
+              <span>6~15명</span>
+            </button>
+            <button id="presetLarge" class="preset-btn" type="button" data-preset="large">
+              <strong>🎉 큰 반</strong>
+              <span>16명 이상</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Fine Sensitivity Slider + Live Meter -->
+        <section class="setting-group">
+          <div class="setting-label-between">
+            <h3>🎚️ 움직임 민감도</h3>
+            <span id="sensitivityValue" class="value-chip">보통 (1.0x)</span>
+          </div>
+          <input id="sensitivitySlider" class="setting-range" type="range" min="0.4" max="2.4" step="0.1" value="1.0" />
+          <div class="setting-meter-wrap">
+            <span class="setting-helper">실시간 감지량:</span>
+            <div class="meter-bar-track small-track">
+              <div id="settingsMeterFill" class="meter-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Goal Speed -->
+        <section class="setting-group">
+          <h3>⏱️ 100% 도달 속도</h3>
+          <div class="segmented-grid three-cols">
+            <button id="speedFast" class="speed-btn" type="button" data-speed="fast">
+              <strong>⚡ 빠름</strong>
+              <span>약 10초</span>
+            </button>
+            <button id="speedNormal" class="speed-btn active" type="button" data-speed="normal">
+              <strong>🌟 보통</strong>
+              <span>약 20초</span>
+            </button>
+            <button id="speedSlow" class="speed-btn" type="button" data-speed="slow">
+              <strong>💪 길게</strong>
+              <span>약 35초</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Toggles -->
+        <section class="setting-group">
+          <h3>✨ 놀이 옵션</h3>
+          <label class="toggle-row">
+            <span>쉬어도 에너지가 줄어들지 않게 하기 <small>(어린 반 추천)</small></span>
+            <input id="toggleDecay" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>100% 달성 시 3-2-1 카운트다운 외치기</span>
+            <input id="toggleCountdown" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>카메라 화면에 반짝이 움직임 효과 표시</span>
+            <input id="toggleSparkle" type="checkbox" checked />
+          </label>
+        </section>
+
+        <!-- Keyboard Shortcuts -->
+        <section class="setting-group">
+          <h3>⌨️ 선생님 단축키</h3>
+          <ul class="shortcut-list">
+            <li><kbd>Space</kbd> / <kbd>↑</kbd> : 수동 점프 에너지 추가</li>
+            <li><kbd>1</kbd> / <kbd>2</kbd> : 로켓 ↔ 케이크 모드 전환</li>
+            <li><kbd>D</kbd> : 자동 체험 점프 켜기/끄기</li>
+            <li><kbd>R</kbd> : 에너지 0%로 다시 시작</li>
+            <li><kbd>F</kbd> : 전체 화면 전환</li>
+          </ul>
+        </section>
+
+        <div class="settings-footer">
+          <button id="btnSettingsReset" class="big-action-btn primary-btn full-width" type="button">🔄 현재 놀이 처음부터 다시하기</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>
