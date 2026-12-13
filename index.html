@@ -317,5 +317,27 @@
       </div>
     </aside>
   </div>
+<!-- app-nametag: 왼쪽 위 작은 이름표를 누르면 이 웹앱의 첫 화면으로 (창민 포털로 가지 않음) -->
+<script>
+(function () {
+  var NAME = "다 같이 점프!", MOUNT = ".top-hud";
+  function add() {
+    if (document.querySelector('[data-app-nametag]')) return;
+    var st = document.createElement('style');
+    st.textContent = '.app-nametag{position:fixed;top:8px;left:8px;z-index:2147483000;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.1);box-shadow:0 1px 4px rgba(0,0,0,.15);font:600 13px/1.2 system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#333;text-decoration:none;cursor:pointer;opacity:.85;white-space:nowrap;transition:opacity .15s}.app-nametag:hover{opacity:1}.app-nametag.in-bar{position:static;flex:none;align-self:center}@media print{.app-nametag{display:none}}';
+    document.head.appendChild(st);
+    var a = document.createElement('a');
+    a.className = 'app-nametag';
+    a.setAttribute('data-app-nametag', '');
+    a.href = '/';
+    a.title = '처음 화면으로';
+    a.textContent = NAME;
+    var bar = MOUNT && document.querySelector(MOUNT);
+    if (bar) { a.classList.add('in-bar'); bar.insertBefore(a, bar.firstChild); }
+    else document.body.appendChild(a);
+  }
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
 </body>
 </html>
